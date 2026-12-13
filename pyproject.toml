@@ -21,6 +21,9 @@ dependencies = [
 baselines = ["scikit-learn>=1.3"]
 dev = ["pytest>=7", "ruff>=0.5", "scikit-learn>=1.3"]
 
+[project.scripts]
+svvision = "svvision.cli:main"
+
 [project.urls]
 Repository = "https://github.com/vintendohuynh/svvision-ecs271"
 
