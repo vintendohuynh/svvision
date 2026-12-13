@@ -7,6 +7,7 @@ from svvision.layers import (
     SpectralShiftMHA,
     set_spectral_scale,
 )
+from svvision.models import adapt_vit, build_vit_model, count_parameters
 
 __version__ = "0.1.0"
 
@@ -15,5 +16,8 @@ __all__ = [
     "LoRAMHA",
     "SpectralShiftLinear",
     "SpectralShiftMHA",
+    "adapt_vit",
+    "build_vit_model",
+    "count_parameters",
     "set_spectral_scale",
 ]
