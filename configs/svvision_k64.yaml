@@ -1,0 +1,6 @@
+name: svvision_k64
+method: svvision
+subset: all
+top_k: 64
+epochs: 5
+batch_size: 128

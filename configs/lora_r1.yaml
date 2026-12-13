@@ -1,0 +1,6 @@
+name: lora_r1
+method: lora
+subset: all
+lora_rank: 1
+epochs: 5
+batch_size: 128

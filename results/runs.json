@@ -1,0 +1,240 @@
+[
+  {
+    "name": "linear_probe",
+    "method": "linear_probe",
+    "subset": "all",
+    "top_k": null,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 81.47,
+    "backbone_params": 0,
+    "total_trainable_params": 76900,
+    "checkpoint_kb": 302.3,
+    "peak_vram_mb": 1130.6,
+    "time_sec": 1020.8,
+    "history": {
+      "loss": [
+        1.1571,
+        0.6453,
+        0.5507,
+        0.4989,
+        0.4705
+      ],
+      "test_acc": [
+        78.42,
+        80.28,
+        80.86,
+        81.21,
+        81.47
+      ]
+    }
+  },
+  {
+    "name": "full_ft",
+    "method": "full_ft",
+    "subset": "all",
+    "top_k": null,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 88.95,
+    "backbone_params": 85798656,
+    "total_trainable_params": 85875556,
+    "checkpoint_kb": 335499.1,
+    "peak_vram_mb": 10363.7,
+    "time_sec": 2732.0,
+    "history": {
+      "loss": [
+        1.0397,
+        0.3426,
+        0.2024,
+        0.1221,
+        0.0824
+      ],
+      "test_acc": [
+        84.69,
+        86.64,
+        87.99,
+        88.38,
+        88.95
+      ]
+    }
+  },
+  {
+    "name": "svvision_all",
+    "method": "svvision",
+    "subset": "all",
+    "top_k": null,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 87.32,
+    "backbone_params": 55296,
+    "total_trainable_params": 132196,
+    "checkpoint_kb": 540.5,
+    "peak_vram_mb": 11205.7,
+    "time_sec": 2594.9,
+    "history": {
+      "loss": [
+        0.9023,
+        0.4132,
+        0.3223,
+        0.2731,
+        0.2432
+      ],
+      "test_acc": [
+        84.78,
+        86.23,
+        87.03,
+        87.18,
+        87.32
+      ]
+    }
+  },
+  {
+    "name": "lora_r1",
+    "method": "lora",
+    "subset": "all",
+    "top_k": null,
+    "lora_rank": 1,
+    "class_range": null,
+    "best_top1_acc": 87.81,
+    "backbone_params": 165888,
+    "total_trainable_params": 242788,
+    "checkpoint_kb": 995.0,
+    "peak_vram_mb": 10901.3,
+    "time_sec": 2564.7,
+    "history": {
+      "loss": [
+        0.8461,
+        0.3817,
+        0.2868,
+        0.2261,
+        0.1912
+      ],
+      "test_acc": [
+        84.7,
+        86.28,
+        87.06,
+        87.24,
+        87.82
+      ]
+    }
+  },
+  {
+    "name": "lora_r8",
+    "method": "lora",
+    "subset": "all",
+    "top_k": null,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 88.76,
+    "backbone_params": 1327104,
+    "total_trainable_params": 1404004,
+    "checkpoint_kb": 5531.0,
+    "peak_vram_mb": 10574.5,
+    "time_sec": 2569.9,
+    "history": {
+      "loss": [
+        0.7877,
+        0.3425,
+        0.2191,
+        0.1388,
+        0.1005
+      ],
+      "test_acc": [
+        85.28,
+        87.11,
+        87.77,
+        88.24,
+        88.76
+      ]
+    }
+  },
+  {
+    "name": "svvision_attn",
+    "method": "svvision",
+    "subset": "attn",
+    "top_k": null,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 86.77,
+    "backbone_params": 36864,
+    "total_trainable_params": 113764,
+    "checkpoint_kb": 461.1,
+    "peak_vram_mb": 8553.8,
+    "time_sec": 2270.9,
+    "history": {
+      "loss": [
+        0.9525,
+        0.443,
+        0.3527,
+        0.3035,
+        0.2746
+      ],
+      "test_acc": [
+        84.0,
+        85.54,
+        86.45,
+        86.54,
+        86.77
+      ]
+    }
+  },
+  {
+    "name": "svvision_mlp",
+    "method": "svvision",
+    "subset": "mlp",
+    "top_k": null,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 86.71,
+    "backbone_params": 18432,
+    "total_trainable_params": 95332,
+    "checkpoint_kb": 381.2,
+    "peak_vram_mb": 8799.2,
+    "time_sec": 2391.4,
+    "history": {
+      "loss": [
+        0.9626,
+        0.4512,
+        0.3622,
+        0.314,
+        0.2866
+      ],
+      "test_acc": [
+        83.66,
+        85.48,
+        86.12,
+        86.43,
+        86.71
+      ]
+    }
+  },
+  {
+    "name": "svvision_k64",
+    "method": "svvision",
+    "subset": "all",
+    "top_k": 64,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 56.33,
+    "backbone_params": 4608,
+    "total_trainable_params": 81508,
+    "checkpoint_kb": 342.3,
+    "peak_vram_mb": 9950.5,
+    "time_sec": 2434.7
+  },
+  {
+    "name": "svvision_k256",
+    "method": "svvision",
+    "subset": "all",
+    "top_k": 256,
+    "lora_rank": 8,
+    "class_range": null,
+    "best_top1_acc": 85.89,
+    "backbone_params": 18432,
+    "total_trainable_params": 95332,
+    "checkpoint_kb": 396.6,
+    "peak_vram_mb": 10145.0,
+    "time_sec": 2458.3
+  }
+]

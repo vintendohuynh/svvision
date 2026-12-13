@@ -1,0 +1,5 @@
+name: svvision_all
+method: svvision
+subset: all
+epochs: 5
+batch_size: 128
