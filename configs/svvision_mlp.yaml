@@ -1,0 +1,5 @@
+name: svvision_mlp
+method: svvision
+subset: mlp
+epochs: 5
+batch_size: 128

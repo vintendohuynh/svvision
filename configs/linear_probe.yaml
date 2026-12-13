@@ -1,0 +1,5 @@
+name: linear_probe
+method: linear_probe
+subset: all
+epochs: 5
+batch_size: 128

@@ -1,0 +1,5 @@
+name: svvision_attn
+method: svvision
+subset: attn
+epochs: 5
+batch_size: 128
