@@ -19,7 +19,7 @@ from svvision.models import build_vit_model, count_parameters
 
 @dataclass
 class ExperimentConfig:
-    """One run. Defaults match the runs reported in the README."""
+    """One run."""
 
     name: str = "svvision_all"
     method: str = "svvision"
@@ -32,6 +32,9 @@ class ExperimentConfig:
     batch_size: int = 128
     num_workers: int = 2
     seed: int = 42
+    # Training images held out to choose the epoch. 0 trains on all 50,000 and
+    # reports the best test accuracy, as the runs without a "val_size" in results/ did.
+    val_size: int = 5000
     data_root: str = "./data"
     output_dir: str = "./runs"
     # Learning rates and weight decay per parameter group. SVDiff (Appendix A)
@@ -114,13 +117,21 @@ def evaluate_accuracy(model: nn.Module, loader: DataLoader, device: torch.device
 
 
 def train(model: nn.Module, trainloader: DataLoader, testloader: DataLoader,
-          cfg: ExperimentConfig, device: torch.device, log=print) -> dict:
-    """AdamW + cosine schedule. Returns per-epoch loss and test accuracy."""
+          cfg: ExperimentConfig, device: torch.device, log=print,
+          valloader: DataLoader | None = None) -> dict:
+    """AdamW + cosine schedule. Returns per-epoch loss and accuracies.
+
+    With ``valloader``, the model ends up with the weights of the epoch that has
+    the best validation accuracy. Without it, it keeps the last epoch's weights.
+    """
     optimizer = make_optimizer(model, cfg)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cfg.epochs)
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     criterion = nn.CrossEntropyLoss()
     history = {"loss": [], "test_acc": []}
+    best_val, best_state = float("-inf"), None
+    if valloader is not None:
+        history["val_acc"] = []
 
     for epoch in range(1, cfg.epochs + 1):
         model.train()
@@ -138,8 +149,20 @@ def train(model: nn.Module, trainloader: DataLoader, testloader: DataLoader,
         acc = evaluate_accuracy(model, testloader, device)
         history["loss"].append(round(running / len(trainloader), 4))
         history["test_acc"].append(round(acc, 2))
+        val_text = ""
+        if valloader is not None:
+            val_acc = evaluate_accuracy(model, valloader, device)
+            history["val_acc"].append(round(val_acc, 2))
+            val_text = f"| Val Top-1 Acc: {val_acc:.2f}% "
+            if val_acc > best_val:
+                best_val = val_acc
+                best_state = {n: p.detach().to("cpu", copy=True)
+                              for n, p in model.named_parameters() if p.requires_grad}
+                history["selected_epoch"] = epoch
         log(f"Epoch [{epoch:02d}/{cfg.epochs:02d}] | Loss: {history['loss'][-1]:.4f} "
-            f"| Test Top-1 Acc: {acc:.2f}%")
+            f"{val_text}| Test Top-1 Acc: {acc:.2f}%")
+    if best_state is not None:
+        model.load_state_dict(best_state, strict=False)
     return history
 
 
@@ -190,22 +213,29 @@ def run_experiment(cfg: ExperimentConfig, device: torch.device | None = None,
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
 
-    trainloader, testloader = get_cifar100_loaders(
-        cfg.batch_size, cfg.num_workers, cfg.class_range, cfg.data_root)
+    trainloader, valloader, testloader = get_cifar100_loaders(
+        cfg.batch_size, cfg.num_workers, cfg.class_range, cfg.data_root, cfg.val_size)
     model = build_vit_model(cfg.method, cfg.num_classes, cfg.subset, cfg.top_k,
                             cfg.lora_rank).to(device)
     params = count_parameters(model)
     log(f"\n=== {cfg.name}: {cfg.method} (subset={cfg.subset}, top_k={cfg.top_k}, "
-        f"rank={cfg.lora_rank}) on {device} ===")
+        f"rank={cfg.lora_rank}, seed={cfg.seed}) on {device} ===")
     log(f"Backbone trainable: {params['backbone_trainable']:,} | Total trainable: "
         f"{params['trainable']:,} ({100 * params['trainable'] / params['total']:.3f}%)")
 
     start = time.time()
-    history = train(model, trainloader, testloader, cfg, device, log)
+    history = train(model, trainloader, testloader, cfg, device, log, valloader)
     elapsed = time.time() - start
 
     peak_vram = torch.cuda.max_memory_allocated() / 1024**2 if device.type == "cuda" else 0.0
-    ckpt_kb = save_compact_checkpoint(model, Path(cfg.output_dir) / f"{cfg.name}.pt", cfg)
+    ckpt_kb = save_compact_checkpoint(
+        model, Path(cfg.output_dir) / f"{cfg.name}_seed{cfg.seed}.pt", cfg)
+    if valloader is not None:
+        epoch = history["selected_epoch"]
+        accuracy = {"selected_epoch": epoch, "val_top1_acc": history["val_acc"][epoch - 1],
+                    "test_top1_acc": history["test_acc"][epoch - 1]}
+    else:
+        accuracy = {"best_top1_acc": max(history["test_acc"])}
     summary = {
         "name": cfg.name,
         "method": cfg.method,
@@ -213,7 +243,11 @@ def run_experiment(cfg: ExperimentConfig, device: torch.device | None = None,
         "top_k": cfg.top_k,
         "lora_rank": cfg.lora_rank,
         "class_range": list(cfg.class_range) if cfg.class_range else None,
-        "best_top1_acc": max(history["test_acc"]),
+        "seed": cfg.seed,
+        "val_size": cfg.val_size,
+        "epochs": cfg.epochs,
+        "batch_size": cfg.batch_size,
+        **accuracy,
         "backbone_params": params["backbone_trainable"],
         "total_trainable_params": params["trainable"],
         "checkpoint_kb": round(ckpt_kb, 1),

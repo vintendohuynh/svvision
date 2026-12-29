@@ -2,8 +2,8 @@
 
 **Spectral-shift fine-tuning for Vision Transformers.**
 
-[![CI](https://github.com/vintendohuynh/svvision-ecs271/actions/workflows/ci.yml/badge.svg)](https://github.com/vintendohuynh/svvision-ecs271/actions/workflows/ci.yml)
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vintendohuynh/svvision-ecs271/blob/main/notebooks/svdiff_annotated.ipynb)
+[![CI](https://github.com/vintendohuynh/svvision/actions/workflows/ci.yml/badge.svg)](https://github.com/vintendohuynh/svvision/actions/workflows/ci.yml)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vintendohuynh/svvision/blob/main/notebooks/svdiff_annotated.ipynb)
 
 [SVDiff](https://arxiv.org/abs/2303.11305) (Han et al., 2023) fine-tunes diffusion models by
 learning only a shift of each weight matrix's singular values. SVVision applies the same idea to
@@ -78,16 +78,18 @@ rest of the pretrained weight matrix, not just the trainable part.
 
 ![Top-k ablation](docs/figures/topk_ablation.png)
 
-**Caveats.** Each number is a single run with one seed. "Test top-1" is the best test accuracy
-over the 5 epochs; there is no separate validation split. Treat gaps under about half a point as
-noise.
+**Caveats.** Each number above is a single run with one seed. "Test top-1" is the best test
+accuracy over the 5 epochs; these runs had no separate validation split. Treat gaps under about
+half a point as noise. New runs hold out 5,000 training images to choose the epoch and can be
+repeated over several seeds (see [Usage](#usage)), so they are not directly comparable with this
+table.
 
 ## Install
 
 Python 3.10+.
 
 ```bash
-git clone https://github.com/vintendohuynh/svvision-ecs271.git svvision
+git clone https://github.com/vintendohuynh/svvision.git
 cd svvision
 pip install -e ".[dev]"
 ```
@@ -97,18 +99,27 @@ Training needs a CUDA GPU with about 12 GB of memory. Tests and plotting run on 
 ## Usage
 
 Each experiment is a YAML file in [`configs/`](configs). Results are appended to
-`results/runs.json` and compact checkpoints go to `runs/`.
+`results/runs.json` and compact checkpoints go to `runs/<name>_seed<seed>.pt`.
 
 ```bash
 svvision train configs/svvision_all.yaml            # one run
-svvision train configs/lora_r8.yaml --epochs 1      # override a setting
-svvision scale runs/svvision_all.pt                 # accuracy at several shift scales
+svvision train configs/lora_r8.yaml --epochs 1 --results-dir /tmp/trial   # quick trial
+svvision train configs/svvision_all.yaml configs/lora_r1.yaml --seed 42 43 44   # several seeds
+svvision scale runs/svvision_all_seed42.pt          # accuracy at several shift scales
 svvision merge                                      # Split-CIFAR-100 merging experiment
 svvision baselines                                  # k-NN and logistic regression
 svvision plot                                       # redraw docs/figures from results/
 ```
 
-`scripts/run_all.sh` reproduces every number above (about 7 GPU-hours).
+Training holds out 5,000 of the 50,000 training images. The epoch with the best validation
+accuracy is the one that is saved, and its test accuracy is the one reported. The held-out images
+are the same for every method and seed. `--val-size 0` trains on all 50,000 and reports the best
+test accuracy instead, which is how the results above were produced.
+
+`svvision plot` shows the mean and standard deviation across seeds. Once `results/runs.json` has
+runs with a validation split, the figures leave out the ones without.
+
+`scripts/run_all.sh` runs everything with three seeds (about 6 GPU-hours of training per seed).
 
 From Python:
 
@@ -122,7 +133,7 @@ print(count_parameters(model)["backbone_trainable"])  # 55296
 **On Colab**, with a GPU runtime:
 
 ```python
-!git clone -q https://github.com/vintendohuynh/svvision-ecs271.git svvision
+!git clone -q https://github.com/vintendohuynh/svvision.git
 %cd svvision
 !pip install -q -e .
 !svvision train configs/svvision_all.yaml
@@ -149,7 +160,7 @@ tests/           unit tests (CPU only)
 ## Tests
 
 ```bash
-pytest                  # 45 tests, about 30 s on CPU
+pytest                  # about 30 s on CPU
 pytest -m "not slow"    # skip the ones that build a full-size ViT-B/16
 ```
 

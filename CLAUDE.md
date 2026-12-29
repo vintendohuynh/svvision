@@ -13,8 +13,8 @@ pytest                         # full suite, about 35 s on CPU
 pytest -m "not slow"           # skips tests that build a full ViT-B/16, about 3 s
 pytest tests/test_layers.py::test_gradients_reach_delta   # single test
 
-svvision train configs/svvision_all.yaml [--epochs N] [--batch-size N]
-svvision scale runs/svvision_all.pt
+svvision train configs/svvision_all.yaml [--seed 42 43 44] [--epochs N] [--batch-size N] [--val-size N]
+svvision scale runs/svvision_all_seed42.pt
 svvision merge                 # trains two half-CIFAR models, then merges them
 svvision baselines             # k-NN / logistic regression; needs scikit-learn
 svvision plot                  # redraws docs/figures from results/
@@ -22,7 +22,7 @@ svvision plot                  # redraws docs/figures from results/
 
 CI runs `ruff check .` and `pytest -v` on Python 3.10 and 3.12 with CPU-only PyTorch.
 
-Tests and `plot` need no GPU, dataset or pretrained weights. `train`, `scale`, `merge` and `baselines` download CIFAR-100 and the ImageNet weights, and training needs a CUDA GPU with about 12 GB. `scripts/run_all.sh` reproduces every README number (about 7 GPU-hours).
+Tests and `plot` need no GPU, dataset or pretrained weights. `train`, `scale`, `merge` and `baselines` download CIFAR-100 and the ImageNet weights, and training needs a CUDA GPU with about 12 GB. `scripts/run_all.sh` runs every experiment with three seeds (about 6 GPU-hours of training per seed).
 
 ## Architecture
 
@@ -36,12 +36,15 @@ Tests and `plot` need no GPU, dataset or pretrained weights. `train`, `scale`, `
 
 **Compact checkpoints (`engine.py`).** A checkpoint holds only the trainable tensors plus the config. Loading rebuilds the model from the config and the pretrained weights and recomputes the SVD, so changing how a model is built, or renaming its parameters or `ExperimentConfig` fields, breaks existing `.pt` files.
 
-**Config.** YAML keys map directly to `ExperimentConfig` fields, and unknown keys raise an error. Learning rates and weight decay left unset fall back to `DEFAULT_HPARAMS`, keyed by method. A config's `name` must match its filename (tested) and also names the checkpoint. Adding a method means updating `METHODS`, `adapt_vit`, `DEFAULT_HPARAMS` and `plots.FAMILY`.
+**Config.** YAML keys map directly to `ExperimentConfig` fields, and unknown keys raise an error. Learning rates and weight decay left unset fall back to `DEFAULT_HPARAMS`, keyed by method. A config's `name` must match its filename (tested) and, with the seed, names the checkpoint (`runs/<name>_seed<seed>.pt`). Adding a method means updating `METHODS`, `adapt_vit`, `DEFAULT_HPARAMS` and `plots.FAMILY`.
+
+**Epoch selection.** `train` holds out `val_size` training images (default 5000, same split for every seed) and restores the weights of the best validation epoch, so the checkpoint matches the reported test accuracy. With `val_size: 0` it keeps the last epoch's weights and reports the best test accuracy over the epochs.
 
 **Merging.** `merge` trains on classes 0–49 and 50–99 with labels not renumbered and a full 100-way head. The merged model takes its head from model A, so model B's rows must then be copied in with `splice_head_rows`.
 
 ## Results are tracked in git
 
-`results/*.json` and `docs/figures/*.png` are the source of the README's numbers and plots. `train` and `merge` **append** to `results/runs.json`, and `scale`, `merge` and `baselines` overwrite their own JSON files. For trial runs, pass `--results-dir` with a scratch path; otherwise the extra rows show up in the figures. Use a scratch `--output-dir` too if you want to keep an existing checkpoint of the same name.
+`results/*.json` and `docs/figures/*.png` are the source of the README's numbers and plots. `train` and `merge` **append** to `results/runs.json`, and `scale`, `merge` and `baselines` overwrite their own JSON files. For trial runs, pass `--results-dir` with a scratch path; otherwise the extra rows show up in the figures. Use a scratch `--output-dir` too if you want to keep an existing checkpoint of the same name and seed.
 
-"Test top-1" is the best test accuracy over the epochs of a single seed, with no validation split. The slow tests in `tests/test_models.py` pin the parameter counts reported in the README.
+Rows in `runs.json` come in two kinds that must not be compared: older ones with `best_top1_acc` (best test epoch, seed 42, no validation split; the README table) and newer ones with `val_size` and `test_top1_acc`. `plots.comparable_runs` draws only the newer kind once any exist, and keeps the latest row per (name, seed).
+ The slow tests in `tests/test_models.py` pin the parameter counts reported in the README.

@@ -29,7 +29,7 @@ def run_classical_baselines(batch_size: int = 128, num_workers: int = 2,
     from sklearn.neighbors import KNeighborsClassifier
 
     device = pick_device()
-    trainloader, testloader = get_cifar100_loaders(batch_size, num_workers, root=data_root)
+    trainloader, _, testloader = get_cifar100_loaders(batch_size, num_workers, root=data_root)
     vit = vit_b_16(weights=ViT_B_16_Weights.IMAGENET1K_V1).to(device)
 
     log("Extracting frozen ViT-B/16 [CLS] features...")

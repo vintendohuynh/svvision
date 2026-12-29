@@ -19,9 +19,13 @@ def _add_common(p: argparse.ArgumentParser) -> None:
 def cmd_train(args) -> None:
     from svvision.engine import ExperimentConfig, append_result, run_experiment
 
-    for config in args.config:
-        cfg = ExperimentConfig.from_file(config, epochs=args.epochs, batch_size=args.batch_size,
-                                         data_root=args.data_root, output_dir=args.output_dir)
+    # Load everything first, so a bad config fails before any training. One seed of
+    # every config finishes before the next seed starts, so a stopped batch is still useful.
+    cfgs = [ExperimentConfig.from_file(config, epochs=args.epochs, batch_size=args.batch_size,
+                                       seed=seed, val_size=args.val_size,
+                                       data_root=args.data_root, output_dir=args.output_dir)
+            for seed in args.seed or [None] for config in args.config]
+    for cfg in cfgs:
         _, summary = run_experiment(cfg)
         print("SUMMARY:", json.dumps({k: v for k, v in summary.items() if k != "history"}))
         append_result(summary, Path(args.results_dir) / "runs.json")
@@ -34,7 +38,7 @@ def cmd_scale(args) -> None:
 
     model, cfg = load_compact_checkpoint(args.checkpoint)
     model.to(pick_device())
-    _, testloader = get_cifar100_loaders(args.batch_size, root=args.data_root or cfg.data_root)
+    *_, testloader = get_cifar100_loaders(args.batch_size, root=args.data_root or cfg.data_root)
     acc = evaluate_spectral_scaling(model, testloader, scales=args.scales)
     out = {"checkpoint": cfg.name, "accuracy_by_scale": {str(s): a for s, a in acc.items()}}
     _write_json(out, Path(args.results_dir) / "scaling.json")
@@ -53,7 +57,8 @@ def cmd_merge(args) -> None:
 
     half = args.num_classes // 2
     base = ExperimentConfig(method="svvision", subset="all", epochs=args.epochs,
-                            batch_size=args.batch_size, num_classes=args.num_classes)
+                            batch_size=args.batch_size, num_classes=args.num_classes,
+                            seed=args.seed, val_size=args.val_size)
     for key in ("data_root", "output_dir"):
         if getattr(args, key):
             setattr(base, key, getattr(args, key))
@@ -68,9 +73,11 @@ def cmd_merge(args) -> None:
     merged = merge_spectral_shifts(model_a, model_b, alpha=args.alpha)
     splice_head_rows(merged, model_b, slice(half, args.num_classes))
 
-    _, testloader = get_cifar100_loaders(args.batch_size, root=base.data_root)
+    *_, testloader = get_cifar100_loaders(args.batch_size, root=base.data_root)
     out = {
         "alpha": args.alpha,
+        "seed": args.seed,
+        "val_size": args.val_size,
         "split_a_on_all_classes": round(evaluate_accuracy(model_a, testloader), 2),
         "split_b_on_all_classes": round(evaluate_accuracy(model_b, testloader), 2),
         "merged_on_all_classes": round(evaluate_accuracy(merged, testloader), 2),
@@ -107,6 +114,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("config", nargs="+", help="YAML files in configs/.")
     p.add_argument("--epochs", type=int, default=None, help="Override the config's epochs.")
     p.add_argument("--batch-size", type=int, default=None, help="Override the config's batch size.")
+    p.add_argument("--seed", type=int, nargs="+", default=None,
+                   help="One or more seeds; every config is trained once per seed.")
+    p.add_argument("--val-size", type=int, default=None,
+                   help="Training images held out to choose the epoch (default 5000).")
     _add_common(p)
     p.set_defaults(func=cmd_train)
 
@@ -123,6 +134,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--epochs", type=int, default=5)
     p.add_argument("--batch-size", type=int, default=128)
     p.add_argument("--num-classes", type=int, default=100)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--val-size", type=int, default=5000,
+                   help="Training images held out to choose the epoch.")
     _add_common(p)
     p.set_defaults(func=cmd_merge)
 
